@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบจัดการการออกกำลังกาย</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Prompt -->
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <!-- Google Material Icons -->
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+        /* ตั้งค่าฟอนต์ และปรับขนาดให้เล็กลงตามที่ต้องการ */
+        body {
+            font-family: 'Prompt', sans-serif;
+            font-size: 0.85rem; 
+        }
+        
+        /* สไตล์สำหรับ Sidebar Transition */
+        .sidebar-transition {
+            transition: width 0.3s ease-in-out;
+        }
+        
+        /* สถานะ Sidebar ยุบ (Collapsed) */
+        .sidebar-collapsed {
+            width: 4rem; /* หดเหลือแค่ขนาดพอดีไอคอน */
+        }
+        .sidebar-collapsed .menu-text {
+            display: none;
+        }
+        .sidebar-collapsed .logo-text {
+            display: none;
+        }
+        .sidebar-collapsed .logo-img {
+            height: 2rem;
+            width: 2rem;
+        }
+        .sidebar-collapsed .menu-icon {
+            margin: 0 auto;
+            font-size: 1.5rem;
+        }
+        .sidebar-collapsed .menu-item {
+            justify-content: center;
+            padding: 0.75rem 0;
+        }
+        
+        /* สถานะ Sidebar ปกติ (Expanded) */
+        .sidebar-expanded {
+            width: 16rem;
+        }
+        .sidebar-expanded .logo-img {
+            height: 4.5rem;
+            width: 100%;
+        }
+        .sidebar-expanded .menu-icon {
+            margin-right: 0.75rem;
+        }
+        
+        /* สีพื้นหลังคอนเทนต์สว่าง */
+        .content-bg {
+            background-color: #f8fafc;
+        }
+
+        /* SweetAlert Font */
+        .swal2-popup {
+            font-family: 'Prompt', sans-serif !important;
+            font-size: 0.9rem !important;
+        }
+
+        /* Animation */
+        .fade-in {
+            animation: fadeIn 0.4s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="flex h-screen w-full bg-slate-50 overflow-hidden text-slate-800">
+
+    <!-- Sidebar -->
+    <!-- ใช้ Flexbox เพื่อไม่ให้เกิดช่องว่างที่ไม่ต้องการ แทนที่การใช้ md:relative หรือ fixed -->
+    <aside id="sidebar" class="sidebar-expanded sidebar-transition flex-shrink-0 bg-gradient-to-b from-[#6366f1] via-[#a855f7] to-[#f472b6] text-white flex flex-col shadow-xl z-20">
+        
+        <!-- โลโก้และชื่อระบบ (จัดกึ่งกลางและ object-contain เพื่อสัดส่วนที่ถูกต้องเสมอ) -->
+        <div class="p-4 flex flex-col items-center justify-center border-b border-white/20 transition-all duration-300 h-28">
+            <img src="https://lh7-us.googleusercontent.com/sitesv-images-rt/APXyLQcAgIkANUrdFZ4XhMYb5osEK1xCik8vmaP9D1HbWtEUXU0aq_oAZfoTsmJ-71sNfoQ7vVlU4BoURK7yGxR15nb0Faytd8KnKM1bU9-oS6yWXnZSoxyLM0Rx4SJnagmdnxf0VQ19GM4Uz5uTiIrTsaR-0BJhibSyaFvzABuSIDX49B_080tAl30R5sR7TI901DV5uD4RToAxZWeYyFI1uDJQAuR26Qz3rmStPfjQZ2w=w1280" 
+                 alt="Logo" class="logo-img object-contain transition-all duration-300 drop-shadow-md">
+            <span class="logo-text text-center font-medium mt-2 text-sm drop-shadow-sm w-full truncate">ระบบออกกำลังกาย</span>
+        </div>
+
+        <!-- เมนูหลัก -->
+        <nav class="flex-1 overflow-y-auto py-4">
+            <ul class="space-y-1">
+                <li>
+                    <a href="#" onclick="switchView('dashboard')" class="menu-item flex items-center px-4 py-3 hover:bg-white/20 transition-colors">
+                        <span class="material-icons menu-icon">dashboard</span>
+                        <span class="menu-text">แดชบอร์ด</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="#" onclick="switchView('datatable')" class="menu-item flex items-center px-4 py-3 hover:bg-white/20 transition-colors">
+                        <span class="material-icons menu-icon">table_chart</span>
+                        <span class="menu-text">ข้อมูลการออกกำลังกาย</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="#" onclick="switchView('form')" class="menu-item flex items-center px-4 py-3 hover:bg-white/20 transition-colors">
+                        <span class="material-icons menu-icon">assignment</span>
+                        <span class="menu-text">ฟอร์มบันทึกข้อมูล</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    </aside>
+
+    <!-- พื้นที่เนื้อหาหลัก (Content Area) ขยายเต็มที่ชิดขอบ -->
+    <div class="flex-1 flex flex-col min-w-0 bg-slate-50">
+        
+        <!-- Top Bar -->
+        <header class="h-14 flex-shrink-0 bg-gradient-to-r from-[#4f46e5] via-[#9333ea] to-[#db2777] text-white flex items-center justify-between px-4 shadow-md z-10">
+            <!-- ปุ่ม Hamburger -->
+            <button onclick="toggleSidebar()" class="p-1 hover:bg-white/20 rounded-md transition-colors focus:outline-none">
+                <span class="material-icons text-2xl leading-none">menu</span>
+            </button>
+
+            <!-- โปรไฟล์ผู้ใช้ มุมขวาบน -->
+            <div class="relative group cursor-pointer">
+                <div class="flex items-center gap-2 hover:bg-white/10 p-1.5 rounded-md transition-colors">
+                    <span class="material-icons">account_circle</span>
+                    <span class="font-medium">ผู้ดูแลระบบ</span>
+                    <span class="material-icons text-sm">arrow_drop_down</span>
+                </div>
+                <!-- เมนูย่อย (Dropdown) -->
+                <div class="absolute right-0 mt-1 w-40 bg-white rounded-md shadow-lg py-1 text-slate-700 hidden group-hover:block z-50">
+                    <a href="#" class="block px-4 py-2 hover:bg-slate-100 flex items-center gap-2"><span class="material-icons text-sm">edit</span> แก้ไขโปรไฟล์</a>
+                    <hr class="my-1 border-slate-200">
+                    <a href="#" class="block px-4 py-2 hover:bg-red-50 text-red-600 flex items-center gap-2"><span class="material-icons text-sm">logout</span> ออกจากระบบ</a>
+                </div>
+            </div>
+        </header>
+
+        <!-- พื้นที่แสดงข้อมูล (Scrollable) -->
+        <main class="flex-1 overflow-y-auto p-4 content-bg relative">
+            
+            <!-- 1. View: Dashboard -->
+            <div id="view-dashboard" class="view-section fade-in">
+                <h2 class="text-xl font-semibold mb-4 text-slate-700 border-l-4 border-indigo-500 pl-2">แดชบอร์ดภาพรวม</h2>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <!-- กราฟแท่ง ป้องกัน loop ยืดด้วยการครอบ div กำหนดความสูง -->
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+                        <h3 class="text-sm font-medium mb-2 text-slate-600">แคลอรี่ที่เผาผลาญในสัปดาห์นี้</h3>
+                        <div class="h-64 relative w-full">
+                            <canvas id="barChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <!-- กราฟวงกลม -->
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+                        <h3 class="text-sm font-medium mb-2 text-slate-600">สัดส่วนประเภทการออกกำลังกาย</h3>
+                        <div class="h-64 relative w-full flex justify-center">
+                            <canvas id="pieChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
+                    <div class="bg-gradient-to-br from-indigo-100 to-indigo-50 p-4 rounded-xl shadow-sm flex items-center gap-4">
+                        <div class="p-3 bg-indigo-500 text-white rounded-lg shadow-md"><span class="material-icons">directions_run</span></div>
+                        <div><p class="text-slate-500 text-xs">กิจกรรมทั้งหมด</p><h4 class="text-xl font-bold text-indigo-700">124 ครั้ง</h4></div>
+                    </div>
+                    <div class="bg-gradient-to-br from-purple-100 to-purple-50 p-4 rounded-xl shadow-sm flex items-center gap-4">
+                        <div class="p-3 bg-purple-500 text-white rounded-lg shadow-md"><span class="material-icons">timer</span></div>
+                        <div><p class="text-slate-500 text-xs">เวลารวม (นาที)</p><h4 class="text-xl font-bold text-purple-700">5,430</h4></div>
+                    </div>
+                    <div class="bg-gradient-to-br from-pink-100 to-pink-50 p-4 rounded-xl shadow-sm flex items-center gap-4">
+                        <div class="p-3 bg-pink-500 text-white rounded-lg shadow-md"><span class="material-icons">local_fire_department</span></div>
+                        <div><p class="text-slate-500 text-xs">แคลอรี่รวม (kcal)</p><h4 class="text-xl font-bold text-pink-700">42,500</h4></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. View: DataTable -->
+            <div id="view-datatable" class="view-section hidden fade-in">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold text-slate-700 border-l-4 border-purple-500 pl-2">ตารางข้อมูลการออกกำลังกาย</h2>
+                    <button onclick="openModal()" class="bg-purple-600 hover:bg-purple-700 text-white px-3 py-1.5 rounded-md shadow-sm transition-colors flex items-center gap-1">
+                        <span class="material-icons text-sm">add</span> เพิ่มข้อมูล
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden flex flex-col">
+                    <!-- ส่วนเครื่องมือค้นหาและ Filter -->
+                    <div class="p-3 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-2 bg-slate-50/50">
+                        <div class="flex items-center gap-2 w-full sm:w-auto">
+                            <span class="text-slate-500">แสดง</span>
+                            <select id="dt-length" onchange="changePerPage()" class="border border-slate-300 rounded px-2 py-1 text-slate-700 focus:outline-none focus:border-purple-500">
+                                <option value="10">10</option>
+                                <option value="20">20</option>
+                            </select>
+                            <span class="text-slate-500">รายการ</span>
+                        </div>
+                        <div class="w-full sm:w-64 relative">
+                            <input type="text" id="dt-search" onkeyup="searchData()" placeholder="ค้นหาข้อมูล..." 
+                                   class="w-full border border-slate-300 rounded-full pl-9 pr-3 py-1.5 text-slate-700 focus:outline-none focus:ring-1 focus:ring-purple-500 focus:border-purple-500 transition-all">
+                            <span class="material-icons absolute left-3 top-1.5 text-slate-400 text-lg">search</span>
+                        </div>
+                    </div>
+
+                    <!-- ตาราง Tailwind -->
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-600 border-b border-slate-200">
+                                    <th class="p-2 cursor-pointer hover:bg-slate-200 transition-colors" onclick="sortData('id')">ID <span class="material-icons text-[10px] align-middle">sort</span></th>
+                                    <th class="p-2 cursor-pointer hover:bg-slate-200 transition-colors" onclick="sortData('date')">วันที่ <span class="material-icons text-[10px] align-middle">sort</span></th>
+                                    <th class="p-2 cursor-pointer hover:bg-slate-200 transition-colors" onclick="sortData('name')">ประเภทกิจกรรม <span class="material-icons text-[10px] align-middle">sort</span></th>
+                                    <th class="p-2 cursor-pointer hover:bg-slate-200 transition-colors" onclick="sortData('duration')">เวลา (นาที) <span class="material-icons text-[10px] align-middle">sort</span></th>
+                                    <th class="p-2 cursor-pointer hover:bg-slate-200 transition-colors" onclick="sortData('calories')">แคลอรี่ <span class="material-icons text-[10px] align-middle">sort</span></th>
+                                    <th class="p-2 text-center">จัดการ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dt-body" class="text-slate-700 divide-y divide-slate-100">
+                                <!-- Data injected via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Pagination -->
+                    <div class="p-3 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-3 bg-slate-50/50">
+                        <div id="dt-info" class="text-slate-500 text-xs">Showing 1 to 10 of 20 entries</div>
+                        <div class="flex gap-1" id="dt-pagination">
+                            <!-- Pagination injected via JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. View: Form Data -->
+            <div id="view-form" class="view-section hidden fade-in">
+                <h2 class="text-xl font-semibold mb-4 text-slate-700 border-l-4 border-pink-500 pl-2">ฟอร์มบันทึกการประเมิน</h2>
+                
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 max-w-3xl mx-auto">
+                    <!-- สีตัวอักษรตัดกับสีพื้นหลังช่องกรอก เพื่อให้อ่านง่าย -->
+                    <form id="appForm" onsubmit="submitForm(event)" class="space-y-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <!-- ส่วน Admin -->
+                            <div>
+                                <label class="block text-slate-700 font-medium mb-1">ข้อมูลผู้ดูแลระบบ (Admin)</label>
+                                <input type="text" id="adminName" required placeholder="ชื่อผู้ดูแลระบบ" 
+                                       class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-md text-slate-800 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:bg-white transition-all shadow-inner">
+                            </div>
+                            
+                            <!-- ส่วนข้อมูลครู -->
+                            <div>
+                                <label class="block text-slate-700 font-medium mb-1">ข้อมูลครู</label>
+                                <input type="text" id="teacherName" required placeholder="ชื่อครูผู้สอน" 
+                                       class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-md text-slate-800 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:bg-white transition-all shadow-inner">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-slate-700 font-medium mb-1">ประเภทการออกกำลังกาย</label>
+                            <select id="exerciseType" required class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-md text-slate-800 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:bg-white transition-all shadow-inner">
+                                <option value="">-- เลือกประเภท --</option>
+                                <option value="วิ่ง">วิ่ง</option>
+                                <option value="ว่ายน้ำ">ว่ายน้ำ</option>
+                                <option value="ปั่นจักรยาน">ปั่นจักรยาน</option>
+                                <option value="เวทเทรนนิ่ง">เวทเทรนนิ่ง</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-slate-700 font-medium mb-1">ระยะเวลา (นาที)</label>
+                            <input type="number" id="formDuration" required placeholder="เช่น 30" min="1"
+                                   class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-md text-slate-800 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:bg-white transition-all shadow-inner">
+                        </div>
+
+                        <!-- ส่วนประเมิน -->
+                        <div>
+                            <label class="block text-slate-700 font-medium mb-1">ผลการประเมิน</label>
+                            <textarea id="evaluation" rows="3" required placeholder="ระบุผลการประเมิน..." 
+                                      class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-md text-slate-800 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:bg-white transition-all shadow-inner resize-none"></textarea>
+                        </div>
+
+                        <div class="pt-2 flex justify-end gap-2">
+                            <button type="reset" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-md transition-colors">ล้างข้อมูล</button>
+                            <button type="submit" id="submitBtn" class="px-4 py-2 bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600 text-white rounded-md transition-colors shadow-md flex items-center gap-1">
+                                <span class="material-icons text-sm">save</span> บันทึกข้อมูล
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <footer class="mt-8 text-center text-slate-400 py-4 text-xs border-t border-slate-200">
+                © 2026 ระบบจัดการการออกกำลังกาย กลุ่มบริหารวิชาการ โรงเรียนท่าบ่อ
+            </footer>
+            
+        </main>
+    </div>
+
+    <!-- Tailwind Modal สำหรับจัดการ DataTables (เพิ่ม/แก้ไข) -->
+    <div id="crudModal" class="fixed inset-0 bg-slate-900/50 z-50 hidden flex items-center justify-center fade-in">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                <h3 class="text-lg font-medium text-slate-800" id="modalTitle">เพิ่มข้อมูล</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-red-500 transition-colors">
+                    <span class="material-icons">close</span>
+                </button>
+            </div>
+            <div class="p-4 overflow-y-auto flex-1">
+                <div class="space-y-3">
+                    <input type="hidden" id="modalId">
+                    <div>
+                        <label class="block text-slate-600 mb-1">วันที่</label>
+                        <input type="date" id="modalDate" class="w-full px-3 py-1.5 border border-slate-300 rounded text-slate-800 focus:ring-2 focus:ring-purple-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-slate-600 mb-1">กิจกรรม</label>
+                        <input type="text" id="modalName" class="w-full px-3 py-1.5 border border-slate-300 rounded text-slate-800 focus:ring-2 focus:ring-purple-500 outline-none">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-slate-600 mb-1">เวลา (นาที)</label>
+                            <input type="number" id="modalDuration" class="w-full px-3 py-1.5 border border-slate-300 rounded text-slate-800 focus:ring-2 focus:ring-purple-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-slate-600 mb-1">แคลอรี่</label>
+                            <input type="number" id="modalCalories" class="w-full px-3 py-1.5 border border-slate-300 rounded text-slate-800 focus:ring-2 focus:ring-purple-500 outline-none">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="p-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+                <button onclick="closeModal()" class="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded transition-colors">ยกเลิก</button>
+                <button onclick="saveModalData()" class="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded transition-colors shadow-sm">บันทึก</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // -----------------------------------------
+        // 1. Sidebar Toggle Logic
+        // -----------------------------------------
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            if (sidebar.classList.contains('sidebar-expanded')) {
+                sidebar.classList.remove('sidebar-expanded');
+                sidebar.classList.add('sidebar-collapsed');
+            } else {
+                sidebar.classList.remove('sidebar-collapsed');
+                sidebar.classList.add('sidebar-expanded');
+            }
+            // Re-render chart to adjust size smoothly
+            setTimeout(renderCharts, 300);
+        }
+
+        // -----------------------------------------
+        // 2. View Switching Logic
+        // -----------------------------------------
+        function switchView(viewId) {
+            const views = document.querySelectorAll('.view-section');
+            views.forEach(view => {
+                view.classList.add('hidden');
+            });
+            document.getElementById(`view-${viewId}`).classList.remove('hidden');
+            
+            if (viewId === 'dashboard') {
+                renderCharts(); // Render chart only when view is visible
+            }
+        }
+
+        // -----------------------------------------
+        // 3. Chart.js Logic (Prevent Memory Leak)
+        // -----------------------------------------
+        let barChartInstance = null;
+        let pieChartInstance = null;
+
+        function renderCharts() {
+            const barCtx = document.getElementById('barChart');
+            const pieCtx = document.getElementById('pieChart');
+
+            // 1.10.1.2 ทำลายกราฟเก่าก่อนสร้างใหม่เสมอ ป้องกัน Memory Leak
+            if (barChartInstance) barChartInstance.destroy();
+            if (pieChartInstance) pieChartInstance.destroy();
+
+            if (barCtx) {
+                barChartInstance = new Chart(barCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์', 'อาทิตย์'],
+                        datasets: [{
+                            label: 'แคลอรี่ (kcal)',
+                            data: [300, 450, 200, 600, 350, 800, 500],
+                            backgroundColor: '#8b5cf6',
+                            borderRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false, // ป้องกันลูปยืด
+                        plugins: { legend: { display: false } }
+                    }
+                });
+            }
+
+            if (pieCtx) {
+                pieChartInstance = new Chart(pieCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['วิ่ง', 'ว่ายน้ำ', 'เวทเทรนนิ่ง', 'โยคะ'],
+                        datasets: [{
+                            data: [40, 20, 25, 15],
+                            backgroundColor: ['#6366f1', '#ec4899', '#a855f7', '#14b8a6'],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false, // ป้องกันลูปยืด
+                        plugins: { legend: { position: 'bottom' } }
+                    }
+                });
+            }
+        }
+
+        // Initialize Chart on load
+        window.addEventListener('load', renderCharts);
+
+        // -----------------------------------------
+        // 4. DataTables Logic (20 Mock Data)
+        // -----------------------------------------
+        let rawData = [
+            { id: 1, date: '2026-11-01', name: 'วิ่งจ๊อกกิ้ง', duration: 30, calories: 250 },
+            { id: 2, date: '2026-11-02', name: 'ปั่นจักรยาน', duration: 45, calories: 350 },
+            { id: 3, date: '2026-11-03', name: 'ว่ายน้ำ', duration: 60, calories: 500 },
+            { id: 4, date: '2026-11-04', name: 'โยคะ', duration: 40, calories: 150 },
+            { id: 5, date: '2026-11-05', name: 'เดินเร็ว', duration: 30, calories: 180 },
+            { id: 6, date: '2026-11-06', name: 'เวทเทรนนิ่ง', duration: 50, calories: 400 },
+            { id: 7, date: '2026-11-07', name: 'เต้นแอโรบิก', duration: 45, calories: 320 },
+            { id: 8, date: '2026-11-08', name: 'วิ่งมาราธอน', duration: 120, calories: 1200 },
+            { id: 9, date: '2026-11-09', name: 'ปั่นจักรยาน', duration: 30, calories: 220 },
+            { id: 10, date: '2026-11-10', name: 'กระโดดเชือก', duration: 15, calories: 200 },
+            { id: 11, date: '2026-11-11', name: 'วิ่งจ๊อกกิ้ง', duration: 35, calories: 280 },
+            { id: 12, date: '2026-11-12', name: 'ว่ายน้ำ', duration: 40, calories: 380 },
+            { id: 13, date: '2026-11-13', name: 'เวทเทรนนิ่ง', duration: 60, calories: 450 },
+            { id: 14, date: '2026-11-14', name: 'โยคะ', duration: 50, calories: 180 },
+            { id: 15, date: '2026-11-15', name: 'เต้นซุมบ้า', duration: 45, calories: 350 },
+            { id: 16, date: '2026-11-16', name: 'ปีนหน้าผา', duration: 60, calories: 600 },
+            { id: 17, date: '2026-11-17', name: 'เดินเร็ว', duration: 40, calories: 240 },
+            { id: 18, date: '2026-11-18', name: 'เทนนิส', duration: 60, calories: 420 },
+            { id: 19, date: '2026-11-19', name: 'แบดมินตัน', duration: 45, calories: 300 },
+            { id: 20, date: '2026-11-20', name: 'ต่อยมวย', duration: 30, calories: 350 },
+        ];
+        
+        let dtData = [...rawData];
+        let currentPage = 1;
+        let itemsPerPage = 10;
+        let sortCol = 'id';
+        let sortAsc = true;
+
+        function renderTable() {
+            const start = (currentPage - 1) * itemsPerPage;
+            const end = start + itemsPerPage;
+            const paginatedData = dtData.slice(start, end);
+            const tbody = document.getElementById('dt-body');
+            
+            tbody.innerHTML = '';
+            
+            if (paginatedData.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-slate-500">ไม่พบข้อมูล</td></tr>`;
+            } else {
+                paginatedData.forEach(item => {
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-slate-50 transition-colors">
+                            <td class="p-2 border-b border-slate-100">${item.id}</td>
+                            <td class="p-2 border-b border-slate-100">${item.date}</td>
+                            <td class="p-2 border-b border-slate-100 font-medium text-slate-800">${item.name}</td>
+                            <td class="p-2 border-b border-slate-100">${item.duration}</td>
+                            <td class="p-2 border-b border-slate-100 text-pink-600 font-medium">${item.calories}</td>
+                            <td class="p-2 border-b border-slate-100 text-center">
+                                <button onclick="editRow(${item.id})" class="text-indigo-500 hover:text-indigo-700 bg-indigo-50 p-1 rounded transition-colors mr-1" title="แก้ไข"><span class="material-icons text-sm">edit</span></button>
+                                <button onclick="deleteRow(${item.id})" class="text-red-500 hover:text-red-700 bg-red-50 p-1 rounded transition-colors" title="ลบ"><span class="material-icons text-sm">delete</span></button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            }
+
+            renderPagination();
+        }
+
+        function renderPagination() {
+            const totalPages = Math.ceil(dtData.length / itemsPerPage);
+            const pArea = document.getElementById('dt-pagination');
+            const infoArea = document.getElementById('dt-info');
+            
+            pArea.innerHTML = '';
+            
+            // Showing info
+            const startStr = dtData.length === 0 ? 0 : ((currentPage - 1) * itemsPerPage) + 1;
+            const endStr = Math.min(currentPage * itemsPerPage, dtData.length);
+            infoArea.innerText = `Showing ${startStr} to ${endStr} of ${dtData.length} entries`;
+
+            // Prev btn
+            pArea.innerHTML += `<button onclick="changePage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''} class="px-2 py-1 bg-white border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 transition-colors">Prev</button>`;
+            
+            for (let i = 1; i <= totalPages; i++) {
+                const activeCls = i === currentPage ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
+                pArea.innerHTML += `<button onclick="changePage(${i})" class="px-2 py-1 border rounded transition-colors ${activeCls}">${i}</button>`;
+            }
+            
+            // Next btn
+            pArea.innerHTML += `<button onclick="changePage(${currentPage + 1})" ${currentPage === totalPages || totalPages === 0 ? 'disabled' : ''} class="px-2 py-1 bg-white border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 transition-colors">Next</button>`;
+        }
+
+        function changePage(page) {
+            const totalPages = Math.ceil(dtData.length / itemsPerPage);
+            if (page < 1 || page > totalPages) return;
+            currentPage = page;
+            renderTable();
+        }
+
+        function changePerPage() {
+            itemsPerPage = parseInt(document.getElementById('dt-length').value);
+            currentPage = 1;
+            renderTable();
+        }
+
+        function searchData() {
+            const query = document.getElementById('dt-search').value.toLowerCase();
+            dtData = rawData.filter(item => 
+                item.name.toLowerCase().includes(query) || 
+                item.date.includes(query) || 
+                item.id.toString().includes(query)
+            );
+            currentPage = 1;
+            renderTable();
+        }
+
+        function sortData(col) {
+            if (sortCol === col) sortAsc = !sortAsc;
+            else { sortCol = col; sortAsc = true; }
+
+            dtData.sort((a, b) => {
+                let valA = a[col];
+                let valB = b[col];
+                if (typeof valA === 'string') valA = valA.toLowerCase();
+                if (typeof valB === 'string') valB = valB.toLowerCase();
+                
+                if (valA < valB) return sortAsc ? -1 : 1;
+                if (valA > valB) return sortAsc ? 1 : -1;
+                return 0;
+            });
+            renderTable();
+        }
+
+        function deleteRow(id) {
+            Swal.fire({
+                title: 'ยืนยันการลบ?',
+                text: "คุณต้องการลบข้อมูลนี้ใช่หรือไม่!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#94a3b8',
+                confirmButtonText: 'ใช่, ลบเลย!',
+                cancelButtonText: 'ยกเลิก'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    rawData = rawData.filter(item => item.id !== id);
+                    searchData(); // Re-apply filters and render
+                    Swal.fire('ลบแล้ว!', 'ข้อมูลถูกลบเรียบร้อย', 'success');
+                }
+            });
+        }
+
+        // Initialize Table
+        window.addEventListener('load', renderTable);
+
+        // -----------------------------------------
+        // 5. Modal Logic (Add/Edit)
+        // -----------------------------------------
+        const modal = document.getElementById('crudModal');
+        
+        function openModal() {
+            document.getElementById('modalTitle').innerText = 'เพิ่มข้อมูล';
+            document.getElementById('modalId').value = '';
+            document.getElementById('modalDate').value = '';
+            document.getElementById('modalName').value = '';
+            document.getElementById('modalDuration').value = '';
+            document.getElementById('modalCalories').value = '';
+            modal.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            modal.classList.add('hidden');
+        }
+
+        function editRow(id) {
+            const item = rawData.find(d => d.id === id);
+            if(item) {
+                document.getElementById('modalTitle').innerText = 'แก้ไขข้อมูล';
+                document.getElementById('modalId').value = item.id;
+                document.getElementById('modalDate').value = item.date;
+                document.getElementById('modalName').value = item.name;
+                document.getElementById('modalDuration').value = item.duration;
+                document.getElementById('modalCalories').value = item.calories;
+                modal.classList.remove('hidden');
+            }
+        }
+
+        function saveModalData() {
+            const mId = document.getElementById('modalId').value;
+            const date = document.getElementById('modalDate').value;
+            const name = document.getElementById('modalName').value;
+            const duration = document.getElementById('modalDuration').value;
+            const calories = document.getElementById('modalCalories').value;
+
+            if(!date || !name || !duration || !calories) {
+                Swal.fire('แจ้งเตือน', 'กรุณากรอกข้อมูลให้ครบถ้วน', 'warning');
+                return;
+            }
+
+            if(mId) {
+                // Edit
+                const index = rawData.findIndex(d => d.id == mId);
+                if(index > -1) {
+                    rawData[index] = { ...rawData[index], date, name, duration: Number(duration), calories: Number(calories) };
+                }
+            } else {
+                // Add
+                const newId = rawData.length > 0 ? Math.max(...rawData.map(d => d.id)) + 1 : 1;
+                rawData.unshift({ id: newId, date, name, duration: Number(duration), calories: Number(calories) });
+            }
+
+            searchData(); // Re-render
+            closeModal();
+            Swal.fire('สำเร็จ', 'บันทึกข้อมูลตารางเรียบร้อย', 'success');
+        }
+
+        // -----------------------------------------
+        // 6. JSONP Form Submission to Google App Script
+        // -----------------------------------------
+        function submitForm(event) {
+            event.preventDefault();
+            const btn = document.getElementById('submitBtn');
+            btn.disabled = true;
+            
+            // Sweet Alert Loading (ตามกฏข้อ 4)
+            Swal.fire({
+                title: 'กำลังบันทึกข้อมูลลง Google Sheet...',
+                html: 'กรุณารอสักครู่',
+                allowOutsideClick: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+
+            const formData = {
+                adminName: document.getElementById('adminName').value,
+                teacherName: document.getElementById('teacherName').value,
+                exerciseType: document.getElementById('exerciseType').value,
+                duration: document.getElementById('formDuration').value,
+                evaluation: document.getElementById('evaluation').value
+            };
+
+            // ใส่ App Script URL ของคุณที่นี่ (ตามโครงสร้างที่ออกแบบไว้)
+            const scriptId = 'AKfycbx_YOUR_APP_SCRIPT_ID_HERE'; 
+            const url = `https://script.google.com/macros/s/${scriptId}/exec?callback=jsonpCallback&data=${encodeURIComponent(JSON.stringify(formData))}`;
+            
+            // ส่งข้อมูลแบบ JSONP
+            const script = document.createElement('script');
+            script.src = url;
+            
+            // จำลอง Callback อัตโนมัติ (ในกรณีที่ App Script ยังไม่ได้เชื่อมต่อจริง)
+            // *** ลบ setTimeout นี้ออกเมื่อใช้จริงร่วมกับ App Script ด้านล่าง ***
+            setTimeout(() => {
+                if (typeof window.jsonpCallback === 'function') {
+                     window.jsonpCallback({status: 'success'});
+                }
+            }, 1500);
+
+            document.body.appendChild(script);
+        }
+
+        // Callback function for JSONP
+        window.jsonpCallback = function(response) {
+            document.getElementById('submitBtn').disabled = false;
+            if(response.status === 'success') {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'บันทึกสำเร็จ!',
+                    text: 'ข้อมูลถูกส่งไปยังชีตเรียบร้อยแล้ว',
+                    confirmButtonColor: '#a855f7'
+                }).then(() => {
+                    document.getElementById('appForm').reset();
+                });
+            } else {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'เกิดข้อผิดพลาด',
+                    text: response.message || 'ไม่สามารถบันทึกข้อมูลได้',
+                    confirmButtonColor: '#ef4444'
+                });
+            }
+        };
+
+    </script>
+</body>
+</html>
